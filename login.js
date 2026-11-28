@@ -4,14 +4,13 @@ const base = new URL('./', location.href);
 const form = document.getElementById('login-form');
 const account = document.getElementById('account');
 const password = document.getElementById('password');
-const remember = document.getElementById('remember');
 const submit = form.querySelector('button[type="submit"]');
 const errorBox = document.getElementById('login-error');
 const errors = {
   empty: '账号或密码不能为空',
   unknown: '用户不存在',
   password: '密码错误',
-  storage: '浏览器暂时无法保存登录状态，请允许本站使用浏览器存储后刷新。',
+  storage: '浏览器暂时无法完成登录，请允许本站使用浏览器存储后刷新。',
 };
 
 function showError(message, fields = []) {
@@ -28,13 +27,43 @@ function showError(message, fields = []) {
   fields[0]?.focus();
 }
 
-function openCourse() {
+async function openCourse() {
   const destination = new URL('reader/', base);
+  const response = await fetch(new URL('index.html', destination), { cache: 'no-store' });
+  if (!response.ok) throw new Error('Course could not be loaded.');
+  const documentHtml = await response.text();
   if (location.hash.startsWith('#/')) destination.hash = location.hash;
-  location.replace(destination);
+  // Keep the same service worker client while opening the protected document.
+  history.replaceState(null, '', destination);
+  document.open();
+  document.write(documentHtml);
+  document.close();
 }
 
-function requestWorker(registration, message) {
+async function controlPage() {
+  const service = navigator.serviceWorker;
+  const release = form.dataset.release;
+  const target = new URL('sw.js', base);
+  target.searchParams.set('release', release);
+  await service.register(target, { updateViaCache: 'none' });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      service.removeEventListener('controllerchange', check);
+      reject(new Error('Course worker is unavailable.'));
+    }, 20000);
+    function check() {
+      const controller = service.controller;
+      if (!controller || new URL(controller.scriptURL).searchParams.get('release') !== release) return;
+      clearTimeout(timer);
+      service.removeEventListener('controllerchange', check);
+      resolve(controller);
+    }
+    service.addEventListener('controllerchange', check);
+    check();
+  });
+}
+
+function requestWorker(worker, message) {
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
     const timer = setTimeout(() => {
@@ -46,7 +75,7 @@ function requestWorker(registration, message) {
       channel.port1.close();
       resolve(event.data);
     };
-    registration.active.postMessage(message, [channel.port2]);
+    worker.postMessage(message, [channel.port2]);
   });
 }
 
@@ -60,22 +89,9 @@ async function initialize() {
     return;
   }
 
-  let registration;
+  let worker;
   try {
-    await navigator.serviceWorker.register(new URL('sw.js', base), { updateViaCache: 'none' });
-    registration = await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Login initialization timed out')), 20000)),
-    ]);
-    const status = await requestWorker(registration, { type: 'status' });
-    if (status.active) {
-      openCourse();
-      return;
-    }
-    if (status.error) {
-      showError(errors[status.error]);
-      return;
-    }
+    worker = await controlPage();
   } catch {
     showError('登录组件加载失败，请刷新页面重试。');
     return;
@@ -96,22 +112,21 @@ async function initialize() {
     submit.disabled = true;
     submit.textContent = '正在登录…';
     try {
-      const result = await requestWorker(registration, {
+      const result = await requestWorker(worker, {
         type: 'unlock',
         account: account.value,
         password: password.value,
-        remember: remember.checked,
       });
       if (result.active) {
         password.value = '';
-        openCourse();
+        await openCourse();
         return;
       }
       const invalid = { unknown: [account], password: [password] }[result.error];
       if (result.error === 'password') password.value = '';
       showError(errors[result.error] || '登录失败，请刷新重试。', invalid);
     } catch {
-      showError('登录失败，请刷新重试。');
+      showError('课程加载失败，请刷新页面后重新登录。');
     } finally {
       submit.disabled = false;
       submit.textContent = '登录';

@@ -1,12 +1,11 @@
 'use strict';
 
-importScripts('./unlock-core.js?release=40181100a1fa94cafc3e2cad', './unlock-config.js?release=40181100a1fa94cafc3e2cad', './course-assets.js?release=40181100a1fa94cafc3e2cad');
+importScripts('./unlock-core.js?release=5c0ea54d70a216d693c0aca3', './unlock-config.js?release=5c0ea54d70a216d693c0aca3', './course-assets.js?release=5c0ea54d70a216d693c0aca3');
 
 const scope = new URL(self.registration.scope);
 const readerDirectory = new URL('reader/', scope).pathname;
 const storeName = 'session';
-const recordKey = 'current';
-const databaseName = 'yuandian-course-login:' + scope.pathname;
+const databaseName = 'yuandian-course-open-page:' + scope.pathname;
 const cacheHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 let openingDatabase;
 
@@ -43,8 +42,9 @@ async function useSession(mode, operation) {
   });
 }
 
-async function currentSession() {
-  const session = await useSession('readonly', store => store.get(recordKey));
+async function currentSession(clientId) {
+  if (!clientId) return null;
+  const session = await useSession('readonly', store => store.get(clientId));
   return courseCrypto.activeSession(courseUnlock, session) ? session : null;
 }
 
@@ -60,28 +60,36 @@ function loginRedirect() {
 }
 
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', event => {
+  indexedDB.deleteDatabase('yuandian-course-login:' + scope.pathname);
+  event.waitUntil(self.clients.claim());
+});
 
 self.addEventListener('message', event => {
-  const port = event.ports[0];
-  if (!port || !event.source?.url) return;
+  if (!event.source?.id || !event.source.url) return;
+  const { id: clientId } = event.source;
   const sender = new URL(event.source.url);
-  if (sender.origin !== scope.origin || ![scope.pathname, scope.pathname + 'index.html'].includes(sender.pathname)) return;
+  if (sender.origin !== scope.origin || !sender.pathname.startsWith(scope.pathname)) return;
+  const message = event.data;
+  if (message?.type === 'lock') {
+    event.waitUntil(useSession('readwrite', store => store.delete(clientId)).catch(() => {}));
+    return;
+  }
+  const port = event.ports[0];
+  if (!port || ![scope.pathname, scope.pathname + 'index.html'].includes(sender.pathname)) return;
 
   event.waitUntil((async () => {
     try {
-      const message = event.data;
-      if (message?.type === 'status') {
-        port.postMessage({ active: !!await currentSession() });
-      } else if (message?.type === 'unlock' && typeof message.account === 'string' && typeof message.password === 'string') {
-        const result = await courseCrypto.unlock(courseUnlock, message.account, message.password, message.remember === true);
-        if (result.error) {
-          port.postMessage({ error: result.error });
-          return;
-        }
-        await useSession('readwrite', store => store.put(result.session, recordKey));
-        port.postMessage({ active: true });
+      if (message?.type !== 'unlock' || typeof message.account !== 'string' || typeof message.password !== 'string') {
+        return;
       }
+      const result = await courseCrypto.unlock(courseUnlock, message.account, message.password);
+      if (result.error) {
+        port.postMessage({ error: result.error });
+        return;
+      }
+      await useSession('readwrite', store => store.put(result.session, clientId));
+      port.postMessage({ active: true });
     } catch {
       port.postMessage({ error: 'storage' });
     } finally {
@@ -90,7 +98,7 @@ self.addEventListener('message', event => {
   })());
 });
 
-async function readerResponse(request, url) {
+async function readerResponse(request, url, clientId) {
   let file;
   try {
     file = decodeURIComponent(url.pathname.slice(readerDirectory.length)) || 'index.html';
@@ -103,12 +111,13 @@ async function readerResponse(request, url) {
     if (request.headers.get('Sec-Fetch-Site') === 'cross-site' || (origin && origin !== scope.origin)) {
       return textResponse('请求来源无效。', 403);
     }
-    await useSession('readwrite', store => store.delete(recordKey));
+    if (clientId) await useSession('readwrite', store => store.delete(clientId));
     return loginRedirect();
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') return textResponse('请求方法不受支持。', 405);
-  const session = await currentSession();
+  if (file === 'index.html' && request.mode === 'navigate') return loginRedirect();
+  const session = await currentSession(clientId);
   if (!session) return request.mode === 'navigate' ? loginRedirect() : textResponse('请先登录。', 401);
   if (!Object.hasOwn(courseAssets, file)) return textResponse('找不到此资料。', 404);
   const { path, type } = courseAssets[file];
@@ -123,5 +132,5 @@ async function readerResponse(request, url) {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin !== scope.origin || !url.pathname.startsWith(readerDirectory)) return;
-  event.respondWith(readerResponse(event.request, url).catch(() => textResponse('课程资料加载失败，请刷新重试。', 503)));
+  event.respondWith(readerResponse(event.request, url, event.clientId).catch(() => textResponse('课程资料加载失败，请刷新重试。', 503)));
 });

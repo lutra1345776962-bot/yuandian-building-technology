@@ -1,1 +1,1 @@
-globalThis.courseUnlock = {"id":"40181100a1fa94cafc3e2cad","account":"220260130","iterations":600000,"salt":"P3LtrPf4edZ6fN8nI2ydFEEjsiuHwmeJmVJA84Pk9fk=","wrappedKey":"GsWZuieruWcMudDdhBnEBZU3Hbz9RjVqUeoikf44oD/EjwWPuAWn0rp6zR5/DpOiK9FHf7ZPu1zwW0e9"};
+globalThis.courseUnlock = {"id":"5c0ea54d70a216d693c0aca3","account":"220260130","iterations":600000,"salt":"cRyAw/h6pFZykzfcoqmGm32EhEizUT02aumbLa5L/Nc=","wrappedKey":"y5NFxA/NFWBuYT62BkaOofdTs4va/8chFYymQgZfNjl/38AaDvimRTxty8udVy4kLxad0pFgR07hiWn9"};
