@@ -3,21 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#285448">
   <meta name="robots" content="noindex">
-  <title>建筑技术学习手册 · 学员入口</title>
-  <link rel="stylesheet" href="entry.css">
-  <script defer src="entry.js"></script>
+  <title>学员登录 · 建筑技术学习手册</title>
+  <link rel="icon" type="image/png" href="login-logo.png">
+  <link rel="stylesheet" href="login.css">
+  <script defer src="login.js"></script>
 </head>
 <body>
-  <main>
-    <h1>建筑技术学习手册</h1>
-    <p><a id="course" href="https://yuandian-building-technology.lutra1345776962.chatgpt.site/">进入学员登录</a></p>
-    <section id="export" hidden aria-labelledby="export-title">
-      <h2 id="export-title">导出旧学习记录</h2>
-      <p>请使用原来学习时的浏览器。下载后可在学员版的「我的复习」中导入。</p>
-      <button type="button" id="download">下载学习记录</button>
-      <p id="status" role="status"></p>
-    </section>
+  <main class="login">
+    <header class="studio">
+      <img src="login-logo.png" alt="" width="38" height="38">
+      <span>圆点建筑工作室</span>
+    </header>
+    <form class="login-form" id="login-form" method="post" action="./" novalidate>
+      <h1>学员登录</h1>
+      <p class="description">登录后查看建筑技术学习手册。</p>
+      <p id="login-error" class="login-error" role="alert" hidden></p>
+      <div class="field">
+        <label for="account">账号</label>
+        <input id="account" type="text" inputmode="numeric" autocomplete="username"
+          autocapitalize="none" spellcheck="false" maxlength="64" value="" required>
+      </div>
+      <div class="field">
+        <label for="password">密码</label>
+        <input id="password" type="password" autocomplete="current-password"
+          maxlength="128" required>
+      </div>
+      <label class="remember-login" for="remember">
+        <input id="remember" type="checkbox" value="1">
+        <span>记住登录（7 天）</span>
+      </label>
+
+      <button type="submit" disabled>登录</button>
+    </form>
+    <noscript><p class="description">请启用 JavaScript 后打开学习站。</p></noscript>
   </main>
 </body>
 </html>

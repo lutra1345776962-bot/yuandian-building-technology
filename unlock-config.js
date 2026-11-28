@@ -1,0 +1,1 @@
+globalThis.courseUnlock = {"id":"40181100a1fa94cafc3e2cad","account":"220260130","iterations":600000,"salt":"P3LtrPf4edZ6fN8nI2ydFEEjsiuHwmeJmVJA84Pk9fk=","wrappedKey":"GsWZuieruWcMudDdhBnEBZU3Hbz9RjVqUeoikf44oD/EjwWPuAWn0rp6zR5/DpOiK9FHf7ZPu1zwW0e9"};
