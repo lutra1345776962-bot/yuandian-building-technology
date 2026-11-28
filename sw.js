@@ -1,10 +1,11 @@
 'use strict';
 
-importScripts('./unlock-core.js?release=5c0ea54d70a216d693c0aca3', './unlock-config.js?release=5c0ea54d70a216d693c0aca3', './course-assets.js?release=5c0ea54d70a216d693c0aca3');
+importScripts('./unlock-core.js?release=fa725ebe76453340079bafac', './unlock-config.js?release=fa725ebe76453340079bafac', './course-assets.js?release=fa725ebe76453340079bafac');
 
 const scope = new URL(self.registration.scope);
 const readerDirectory = new URL('reader/', scope).pathname;
 const storeName = 'session';
+const rememberedKey = 'remembered';
 const databaseName = 'yuandian-course-open-page:' + scope.pathname;
 const cacheHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 let openingDatabase;
@@ -80,15 +81,32 @@ self.addEventListener('message', event => {
 
   event.waitUntil((async () => {
     try {
+      if (message?.type === 'resume') {
+        const session = await useSession('readwrite', store => {
+          const request = store.get(rememberedKey);
+          request.onsuccess = () => {
+            if (courseCrypto.activeSession(courseUnlock, request.result)) store.put(request.result, clientId);
+            else if (request.result) store.delete(rememberedKey);
+          };
+          return request;
+        });
+        port.postMessage({ active: courseCrypto.activeSession(courseUnlock, session) });
+        return;
+      }
       if (message?.type !== 'unlock' || typeof message.account !== 'string' || typeof message.password !== 'string') {
         return;
       }
-      const result = await courseCrypto.unlock(courseUnlock, message.account, message.password);
+      const remember = message.remember === true;
+      const result = await courseCrypto.unlock(courseUnlock, message.account, message.password, remember);
       if (result.error) {
         port.postMessage({ error: result.error });
         return;
       }
-      await useSession('readwrite', store => store.put(result.session, clientId));
+      await useSession('readwrite', store => {
+        if (remember) store.put(result.session, rememberedKey);
+        else store.delete(rememberedKey);
+        return store.put(result.session, clientId);
+      });
       port.postMessage({ active: true });
     } catch {
       port.postMessage({ error: 'storage' });
@@ -111,8 +129,11 @@ async function readerResponse(request, url, clientId) {
     if (request.headers.get('Sec-Fetch-Site') === 'cross-site' || (origin && origin !== scope.origin)) {
       return textResponse('请求来源无效。', 403);
     }
-    if (clientId) await useSession('readwrite', store => store.delete(clientId));
-    return loginRedirect();
+    await useSession('readwrite', store => {
+      if (clientId) store.delete(clientId);
+      return store.delete(rememberedKey);
+    });
+    return request.mode === 'navigate' ? loginRedirect() : new Response(null, { status: 204, headers: cacheHeaders });
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') return textResponse('请求方法不受支持。', 405);

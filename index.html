@@ -8,7 +8,7 @@
   <title>学员登录 · 建筑技术学习手册</title>
   <link rel="icon" type="image/png" href="login-logo.png">
   <link rel="stylesheet" href="login.css">
-  <script defer src="login.js?release=5c0ea54d70a216d693c0aca3"></script>
+  <script defer src="login.js?release=fa725ebe76453340079bafac"></script>
 </head>
 <body>
   <main class="login">
@@ -16,7 +16,7 @@
       <img src="login-logo.png" alt="" width="38" height="38">
       <span>圆点建筑工作室</span>
     </header>
-    <form class="login-form" id="login-form" data-release="5c0ea54d70a216d693c0aca3" method="post" action="./" novalidate>
+    <form class="login-form" id="login-form" data-release="fa725ebe76453340079bafac" method="post" action="./" novalidate>
       <h1>学员登录</h1>
       <p class="description">登录后查看建筑技术学习手册。</p>
       <p id="login-error" class="login-error" role="alert" hidden></p>
@@ -30,6 +30,10 @@
         <input id="password" type="password" autocomplete="current-password"
           maxlength="128" required>
       </div>
+      <label class="remember-login" for="remember">
+        <input id="remember" type="checkbox" value="1">
+        <span>记住登录（7 天）</span>
+      </label>
 
       <button type="submit" disabled>登录</button>
     </form>

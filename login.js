@@ -4,6 +4,7 @@ const base = new URL('./', location.href);
 const form = document.getElementById('login-form');
 const account = document.getElementById('account');
 const password = document.getElementById('password');
+const remember = document.getElementById('remember');
 const submit = form.querySelector('button[type="submit"]');
 const errorBox = document.getElementById('login-error');
 const errors = {
@@ -97,6 +98,17 @@ async function initialize() {
     return;
   }
 
+  try {
+    const saved = await requestWorker(worker, { type: 'resume' });
+    if (saved.active) {
+      await openCourse();
+      return;
+    }
+    if (saved.error) showError(errors[saved.error] || '登录组件加载失败，请刷新页面重试。');
+  } catch {
+    showError('暂时无法恢复登录，请手动登录。');
+  }
+
   submit.disabled = false;
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -116,6 +128,7 @@ async function initialize() {
         type: 'unlock',
         account: account.value,
         password: password.value,
+        remember: remember.checked,
       });
       if (result.active) {
         password.value = '';

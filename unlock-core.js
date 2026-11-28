@@ -4,6 +4,7 @@
   const encoder = new TextEncoder();
   const hours = 60 * 60 * 1000;
   const basicLifetime = 8 * hours;
+  const rememberedLifetime = 7 * 24 * hours;
 
 
   function fromBase64(value) {
@@ -19,7 +20,7 @@
     }, key, bytes.subarray(12));
   }
 
-  async function unlock(config, account, password, now = Date.now()) {
+  async function unlock(config, account, password, remember = false, now = Date.now()) {
     if (!account.trim() || !password.trim()) return { error: 'empty' };
     if (account.trim() !== config.account) return { error: 'unknown' };
     if (password.length > 128) return { error: 'password' };
@@ -44,7 +45,7 @@
     return {
       session: {
         release: config.id,
-        expiresAt: now + basicLifetime,
+        expiresAt: now + (remember ? rememberedLifetime : basicLifetime),
         key,
       },
     };
